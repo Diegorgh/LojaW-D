@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wendi Modas — Sistema de Gestão & PDV</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js para gráficos interativos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeIn 0.25s ease-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
+  </style>
+</head>
+<body class="bg-[#F4F4F5] text-[#0A0A0A] antialiased min-h-screen">
+
+  <!-- Container de Notificações (Toast) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 md:px-0"></div>
+
+  <!-- ============================ TELA DE LOGIN (SEM <form>) ============================ -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0A] p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-8 shadow-2xl border border-zinc-800/10 animate-fade">
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="w-14 h-14 rounded-2xl bg-[#0A0A0A] text-white flex items-center justify-center font-black text-3xl tracking-tighter shadow-lg">W</div>
+        <h1 class="font-extrabold tracking-tight text-2xl text-zinc-900 mt-4">WENDI MODAS</h1>
+        <p class="text-xs uppercase tracking-widest text-zinc-500 mt-1">Acesso ao Sistema & PDV</p>
+      </div>
+
+      <!-- Uso proposital de <div> em vez de <form> para nunca recarregar a página no Preview -->
+      <div class="space-y-4">
+        <div>
+          <label for="login-user" class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Usuário</label>
+          <input
+            id="login-user"
+            type="text"
+            autocomplete="off"
+            placeholder="Digite o usuário"
+            class="w-full px-4 py-3 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 outline-none text-sm transition"
+          />
+        </div>
+
+        <div>
+          <label for="login-pass" class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Senha</label>
+          <input
+            id="login-pass"
+            type="password"
+            autocomplete="off"
+            placeholder="••••"
+            class="w-full px-4 py-3 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 outline-none text-sm transition"
+          />
+        </div>
+
+        <p id="login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl text-center">
+          Usuário ou senha incorretos.
+        </p>
+
+        <button
+          type="button"
+          id="login-submit-btn"
+          onclick="window.handleLogin()"
+          class="w-full py-3.5 px-6 rounded-xl bg-[#0A0A0A] hover:bg-zinc-800 text-white font-bold text-sm tracking-wide transition shadow-md cursor-pointer"
+        >
+          Entrar no Sistema
+        </button>
+      </div>
+
+      <p class="text-[11px] text-center text-zinc-400 mt-6">
+        Sincronização em tempo real na nuvem
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ APLICATIVO PRINCIPAL ============================ -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col md:flex-row">
+
+    <!-- Modal de Confirmação Customizado (sem alert/confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200 animate-fade">
+        <h3 id="confirm-title" class="text-base font-bold text-zinc-900">Confirmar ação</h3>
+        <p id="confirm-message" class="text-sm text-zinc-600 mt-2 leading-relaxed">Tem certeza?</p>
+        <div class="flex items-center justify-end gap-2 mt-6">
+          <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 hover:bg-zinc-100 transition">Cancelar</button>
+          <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#0A0A0A] text-white hover:bg-zinc-800 transition">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Cadastro / Edição de Produto -->
+    <div id="product-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
+      <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-zinc-200 my-auto animate-fade">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h3 id="product-modal-title" class="text-lg font-bold text-zinc-900">Novo Produto</h3>
+            <p class="text-xs text-zinc-500">Cadastre a peça com grade de cor, tamanho e estoque mínimo.</p>
+          </div>
+          <button type="button" onclick="window.closeProductModal()" class="p-2 rounded-xl text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <form id="product-form" class="space-y-4">
+          <input type="hidden" id="prod-id" />
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Nome / Modelo da Peça</label>
+            <input id="prod-name" type="text" required placeholder="Ex.: Camiseta Básica Premium" class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Categoria</label>
+              <select id="prod-category" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+                <option value="Básico">Básico</option>
+                <option value="Tendência">Tendência</option>
+                <option value="Acessório">Acessório</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Cor</label>
+              <input id="prod-color" type="text" required placeholder="Ex.: Preto" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Tamanho</label>
+              <select id="prod-size" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+                <option value="P">P</option>
+                <option value="M">M</option>
+                <option value="G">G</option>
+                <option value="GG">GG</option>
+                <option value="Único">Único</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Custo (R$)</label>
+              <input id="prod-cost" type="number" step="0.01" min="0" required placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Venda (R$)</label>
+              <input id="prod-price" type="number" step="0.01" min="0" required placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Estoque</label>
+              <input id="prod-stock" type="number" min="0" required placeholder="10" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Est. Mínimo</label>
+              <input id="prod-min-stock" type="number" min="0" required placeholder="3" class="w-full px-3 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
+            <button type="button" onclick="window.closeProductModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-zinc-600 hover:bg-zinc-100 transition">Cancelar</button>
+            <button type="submit" id="product-save-btn" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#0A0A0A] text-white hover:bg-zinc-800 transition">Salvar Produto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal de Reposição Rápida de Estoque -->
+    <div id="restock-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200 animate-fade">
+        <h3 class="text-base font-bold text-zinc-900">Repor Estoque</h3>
+        <p id="restock-product-label" class="text-xs text-zinc-500 mt-1 mb-4">—</p>
+        <form id="restock-form" class="space-y-4">
+          <input type="hidden" id="restock-prod-id" />
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Quantidade que chegou</label>
+            <input id="restock-qty" type="number" min="1" value="5" required class="w-full px-4 py-3 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-base font-bold text-center" />
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" onclick="window.closeRestockModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 hover:bg-zinc-100 transition">Cancelar</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">+ Adicionar ao Estoque</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Sidebar Desktop -->
+    <aside class="hidden md:flex md:flex-col md:w-64 bg-[#0A0A0A] text-white shrink-0 border-r border-zinc-800 sticky top-0 h-screen">
+      <div class="p-6 border-b border-zinc-800/80">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white text-[#0A0A0A] flex items-center justify-center font-black text-xl tracking-tighter">W</div>
+          <div>
+            <h1 class="font-extrabold tracking-tight text-lg leading-none">WENDI MODAS</h1>
+            <p class="text-[10px] uppercase tracking-widest text-zinc-400 mt-1">Gestão & PDV</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-4 space-y-1.5">
+        <button data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-white text-[#0A0A0A]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          Dashboard
+        </button>
+        <button data-tab="pdv" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-zinc-400 hover:text-white hover:bg-zinc-900">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          PDV / Vender
+          <span id="cart-badge-desktop" class="ml-auto hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">0</span>
+        </button>
+        <button data-tab="estoque" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-zinc-400 hover:text-white hover:bg-zinc-900">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          Estoque & Produtos
+          <span id="low-stock-badge-desktop" class="ml-auto hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-zinc-950">0</span>
+        </button>
+        <button data-tab="historico" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-zinc-400 hover:text-white hover:bg-zinc-900">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Histórico de Vendas
+        </button>
+      </nav>
+
+      <!-- Status da Nuvem, Backup e Logout -->
+      <div class="p-4 border-t border-zinc-800/80 space-y-2.5">
+        <div class="px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
+          <p class="text-[10px] uppercase tracking-wider text-zinc-400">Banco em Tempo Real</p>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="sync-dot-desktop" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="sync-label-desktop" class="text-xs font-medium text-zinc-200">Conectando...</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="window.exportBackupJSON()" class="py-2 px-2 rounded-xl text-[11px] font-semibold text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition flex items-center justify-center gap-1" title="Baixar backup completo em JSON">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Backup JSON
+          </button>
+          <button type="button" onclick="window.exportSalesCSV()" class="py-2 px-2 rounded-xl text-[11px] font-semibold text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition flex items-center justify-center gap-1" title="Exportar vendas em planilha CSV">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            CSV Vendas
+          </button>
+        </div>
+
+        <button type="button" onclick="window.handleLogout()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-950/40 transition flex items-center justify-center gap-1.5 border border-transparent hover:border-red-900/50">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          Sair
+        </button>
+      </div>
+    </aside>
+
+    <!-- Header Mobile -->
+    <header class="md:hidden sticky top-0 z-30 bg-[#0A0A0A] text-white px-4 py-3 flex items-center justify-between border-b border-zinc-800">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-white text-[#0A0A0A] flex items-center justify-center font-black text-base">W</div>
+        <div>
+          <h1 class="font-bold tracking-tight text-sm leading-none">WENDI MODAS</h1>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="sync-dot-mobile" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="sync-label-mobile" class="text-[10px] text-zinc-300">Conectando...</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" onclick="window.exportBackupJSON()" title="Exportar Backup JSON" class="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-900 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </button>
+        <button type="button" onclick="window.exportSalesCSV()" title="Exportar CSV de Vendas" class="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-900 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </button>
+        <button type="button" onclick="window.handleLogout()" title="Sair" class="p-2 rounded-lg text-red-400 hover:text-red-300 hover:bg-zinc-900 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl w-full mx-auto">
+
+      <!-- ============================ ABA 1: DASHBOARD ============================ -->
+      <section id="tab-dashboard" class="tab-content space-y-6 animate-fade">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight text-zinc-900">Dashboard de Vendas</h2>
+            <p class="text-sm text-zinc-500 mt-0.5">Acompanhe faturamento, lucro e os produtos que mais saem na Wendi Modas.</p>
+          </div>
+
+          <!-- Filtros de Período -->
+          <div class="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <button data-period="diario" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100">Diário</button>
+            <button data-period="semanal" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100">Semanal</button>
+            <button data-period="mensal" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-[#0A0A0A] text-white">Mensal</button>
+            <button data-period="trimestral" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100">Trimestral</button>
+            <button data-period="semestral" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100">Semestral</button>
+            <button data-period="anual" class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100">Anual</button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Faturamento Bruto</p>
+            <p id="kpi-faturamento" class="text-2xl font-extrabold text-zinc-900 mt-2">R$ 0,00</p>
+            <p id="kpi-vendas-count" class="text-xs text-zinc-500 mt-1">0 vendas registradas</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Lucro Líquido</p>
+            <p id="kpi-lucro" class="text-2xl font-extrabold text-emerald-600 mt-2">R$ 0,00</p>
+            <p id="kpi-margem" class="text-xs text-zinc-500 mt-1">Margem média: 0%</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Peças Vendidas</p>
+            <p id="kpi-pecas" class="text-2xl font-extrabold text-zinc-900 mt-2">0</p>
+            <p id="kpi-top-seller" class="text-xs text-zinc-500 mt-1">Destaque: —</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Ticket Médio</p>
+            <p id="kpi-ticket" class="text-2xl font-extrabold text-zinc-900 mt-2">R$ 0,00</p>
+            <p class="text-xs text-zinc-500 mt-1">Por pedido finalizado</p>
+          </div>
+        </div>
+
+        <!-- Estado de Boas-vindas quando zerado -->
+        <div id="dashboard-empty-banner" class="hidden bg-white p-6 rounded-2xl border border-dashed border-zinc-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-bold text-zinc-900">Sua loja está zerada e pronta para começar!</h3>
+            <p class="text-xs text-zinc-500 mt-1">Cadastre sua primeira peça no estoque e depois registre sua primeira venda no PDV para acompanhar os gráficos aqui.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="window.switchTab('estoque'); window.openProductModal();" class="px-4 py-2 rounded-xl bg-[#0A0A0A] text-white text-xs font-bold hover:bg-zinc-800 transition">+ Cadastrar Peça</button>
+            <button type="button" onclick="window.switchTab('pdv')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">Ir para o PDV</button>
+          </div>
+        </div>
+
+        <!-- Gráfico Principal + Rankings -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-zinc-200/80 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-sm font-bold uppercase tracking-wider text-zinc-800">Evolução do Faturamento</h3>
+                <p id="chart-subtitle" class="text-xs text-zinc-500 mt-0.5">Destaque em verde-esmeralda indica o período de maior faturamento.</p>
+              </div>
+              <span id="chart-peak-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">Pico: —</span>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="salesChart"></canvas>
+            </div>
+          </div>
+
+          <div class="space-y-6">
+            <!-- Top Produtos -->
+            <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800 mb-4">Produtos Mais Vendidos</h3>
+              <div id="top-products-list" class="space-y-3"></div>
+            </div>
+            <!-- Ranking de Tamanhos -->
+            <div class="bg-white p-5 rounded-2xl border border-zinc-200/80 shadow-xs">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-800 mb-4">Saída por Tamanho</h3>
+              <div id="top-sizes-list" class="grid grid-cols-5 gap-2 text-center"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ ABA 2: PDV / VENDER ============================ -->
+      <section id="tab-pdv" class="tab-content hidden space-y-6 animate-fade">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight text-zinc-900">PDV / Registrar Venda</h2>
+          <p class="text-sm text-zinc-500 mt-0.5">Adicione uma ou mais peças ao carrinho e finalize o pedido com baixa automática no estoque.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Coluna Esquerda: Seleção de Produto + Lista do Carrinho -->
+          <div class="lg:col-span-2 space-y-5">
+            <form id="pdv-add-form" class="bg-white p-6 rounded-2xl border border-zinc-200/80 shadow-xs space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-zinc-800">1. Adicionar Peça ao Carrinho</h3>
+                <span class="text-xs text-zinc-400">Múltiplas peças permitidas</span>
+              </div>
+
+              <div>
+                <label for="pdv-product" class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">Produto / Cor / Tamanho</label>
+                <select id="pdv-product" required class="w-full px-4 py-3 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 outline-none text-sm transition">
+                  <option value="">Selecione uma peça do estoque...</option>
+                </select>
+                <p id="pdv-stock-hint" class="text-xs text-zinc-500 mt-1.5 hidden"></p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label for="pdv-qty" class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">Quantidade</label>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="pdv-qty-minus" class="w-11 h-11 rounded-xl border border-zinc-300 bg-zinc-50 hover:bg-zinc-200 font-bold text-lg flex items-center justify-center transition">−</button>
+                    <input id="pdv-qty" type="number" min="1" value="1" required class="w-full px-4 py-2.5 h-11 rounded-xl border border-zinc-300 text-center font-bold text-base focus:border-zinc-900 outline-none" />
+                    <button type="button" id="pdv-qty-plus" class="w-11 h-11 rounded-xl border border-zinc-300 bg-zinc-50 hover:bg-zinc-200 font-bold text-lg flex items-center justify-center transition">+</button>
+                  </div>
+                </div>
+                <button type="submit" class="w-full h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm tracking-wide transition shadow-sm flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  Adicionar ao Carrinho
+                </button>
+              </div>
+            </form>
+
+            <!-- Itens do Carrinho -->
+            <div class="bg-white p-6 rounded-2xl border border-zinc-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-zinc-800">2. Carrinho da Venda Atual</h3>
+                <button type="button" id="clear-cart-btn" class="text-xs font-semibold text-red-600 hover:underline hidden">Limpar carrinho</button>
+              </div>
+              <div id="cart-items-list" class="space-y-3"></div>
+            </div>
+          </div>
+
+          <!-- Coluna Direita: Pagamento, Vendedor e Resumo Final -->
+          <form id="pdv-checkout-form" class="bg-[#0A0A0A] text-white p-6 rounded-2xl border border-zinc-800 shadow-xs flex flex-col justify-between h-fit lg:sticky lg:top-6">
+            <div class="space-y-4">
+              <p class="text-[11px] uppercase tracking-widest text-zinc-400 font-semibold">3. Finalizar Pedido</p>
+
+              <div>
+                <label for="pdv-payment" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Forma de Pagamento</label>
+                <select id="pdv-payment" required class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 text-white focus:border-emerald-400 outline-none text-sm transition">
+                  <option value="Pix">Pix</option>
+                  <option value="Dinheiro">Dinheiro</option>
+                  <option value="Cartão de Crédito">Cartão de Crédito</option>
+                  <option value="Cartão de Débito">Cartão de Débito</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="pdv-seller" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Vendedor</label>
+                <select id="pdv-seller" required class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 text-white focus:border-emerald-400 outline-none text-sm transition">
+                  <option value="Diego">Diego</option>
+                  <option value="Wellington">Wellington</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="pdv-date" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Data da Venda</label>
+                <input id="pdv-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 text-white focus:border-emerald-400 outline-none text-sm transition" />
+              </div>
+
+              <div class="pt-3 border-t border-zinc-800 space-y-2 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-zinc-400">Itens diferentes:</span>
+                  <span id="summary-items-count" class="font-semibold">0</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-zinc-400">Total de peças:</span>
+                  <span id="summary-qty" class="font-semibold">0x</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="border-t border-zinc-800 pt-5 mt-6 space-y-3">
+              <div class="flex justify-between items-baseline">
+                <span class="text-zinc-400 text-sm">Total da Venda</span>
+                <span id="summary-total" class="text-3xl font-extrabold text-white">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-zinc-400">Lucro estimado</span>
+                <span id="summary-profit" class="text-emerald-400 font-semibold">+ R$ 0,00</span>
+              </div>
+              <button type="submit" id="pdv-finalize-btn" class="w-full mt-2 py-3.5 px-6 rounded-xl bg-white hover:bg-zinc-200 text-[#0A0A0A] font-bold text-sm tracking-wide transition shadow-sm flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                Finalizar Venda
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ============================ ABA 3: ESTOQUE & PRODUTOS ============================ -->
+      <section id="tab-estoque" class="tab-content hidden space-y-6 animate-fade">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight text-zinc-900">Estoque & Produtos</h2>
+            <p class="text-sm text-zinc-500 mt-0.5">Gerencie sua grade de peças, custos, preços de venda e reposições.</p>
+          </div>
+          <button type="button" onclick="window.openProductModal()" class="px-5 py-2.5 rounded-xl bg-[#0A0A0A] hover:bg-zinc-800 text-white text-sm font-bold transition shadow-sm flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Novo Produto
+          </button>
+        </div>
+
+        <!-- Busca e Filtro -->
+        <div class="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-xs flex flex-col sm:flex-row gap-3">
+          <input id="stock-search" type="text" placeholder="Buscar por nome, cor ou tamanho..." class="flex-1 px-4 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm" />
+          <select id="stock-filter-category" class="px-4 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+            <option value="">Todas as categorias</option>
+            <option value="Básico">Básico</option>
+            <option value="Tendência">Tendência</option>
+            <option value="Acessório">Acessório</option>
+          </select>
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 text-xs font-semibold text-zinc-700 cursor-pointer shrink-0">
+            <input id="stock-filter-low" type="checkbox" class="rounded accent-zinc-900" />
+            Apenas estoque baixo/zerado
+          </label>
+        </div>
+
+        <!-- Tabela de Produtos -->
+        <div class="bg-white rounded-2xl border border-zinc-200/80 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-zinc-50 border-b border-zinc-200 text-[11px] uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th class="py-3.5 px-4 font-bold">Produto</th>
+                  <th class="py-3.5 px-3 font-bold">Grade</th>
+                  <th class="py-3.5 px-3 font-bold text-right">Custo</th>
+                  <th class="py-3.5 px-3 font-bold text-right">Venda</th>
+                  <th class="py-3.5 px-3 font-bold text-center">Estoque</th>
+                  <th class="py-3.5 px-4 font-bold text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="stock-table-body" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+          <div id="stock-empty-state" class="hidden py-14 px-6 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-zinc-100 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            </div>
+            <p class="text-sm font-bold text-zinc-800" id="stock-empty-title">Nenhum produto cadastrado ainda</p>
+            <p class="text-xs text-zinc-500 mt-1" id="stock-empty-subtitle">Clique em <strong>+ Novo Produto</strong> para adicionar a primeira peça real da Wendi Modas.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ ABA 4: HISTÓRICO DE VENDAS ============================ -->
+      <section id="tab-historico" class="tab-content hidden space-y-6 animate-fade">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight text-zinc-900">Histórico de Vendas</h2>
+            <p class="text-sm text-zinc-500 mt-0.5">Consulte todos os pedidos e estorne vendas caso haja devolução.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.exportSalesCSV()" class="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition">Exportar CSV</button>
+            <span id="history-summary-count" class="px-3.5 py-1.5 rounded-full bg-white border border-zinc-200 text-xs font-bold text-zinc-800 shadow-xs w-fit">0 vendas • R$ 0,00</span>
+          </div>
+        </div>
+
+        <!-- Filtros do Histórico -->
+        <div class="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <select id="history-filter-period" class="px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+            <option value="anual">Últimos 12 meses (Anual)</option>
+            <option value="semestral">Últimos 6 meses (Semestral)</option>
+            <option value="trimestral">Últimos 3 meses (Trimestral)</option>
+            <option value="mensal" selected>Mês atual (Mensal)</option>
+            <option value="semanal">Últimos 7 dias (Semanal)</option>
+            <option value="diario">Hoje (Diário)</option>
+          </select>
+          <select id="history-filter-seller" class="px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+            <option value="">Todos os vendedores</option>
+            <option value="Diego">Diego</option>
+            <option value="Wellington">Wellington</option>
+          </select>
+          <select id="history-filter-payment" class="px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none text-sm">
+            <option value="">Todas as formas de pagamento</option>
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão de Crédito">Cartão de Crédito</option>
+            <option value="Cartão de Débito">Cartão de Débito</option>
+          </select>
+        </div>
+
+        <!-- Tabela do Histórico -->
+        <div class="bg-white rounded-2xl border border-zinc-200/80 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-zinc-50 border-b border-zinc-200 text-[11px] uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th class="py-3.5 px-4 font-bold">Data</th>
+                  <th class="py-3.5 px-4 font-bold">Pedido / Peças</th>
+                  <th class="py-3.5 px-3 font-bold text-center">Qtd.</th>
+                  <th class="py-3.5 px-3 font-bold">Pagamento</th>
+                  <th class="py-3.5 px-3 font-bold">Vendedor</th>
+                  <th class="py-3.5 px-3 font-bold text-right">Total</th>
+                  <th class="py-3.5 px-3 font-bold text-right">Lucro</th>
+                  <th class="py-3.5 px-4 font-bold text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+          <div id="history-empty-state" class="hidden py-14 px-6 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-zinc-100 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <p class="text-sm font-bold text-zinc-800">Nenhuma venda registrada neste filtro</p>
+            <p class="text-xs text-zinc-500 mt-1">Quando você finalizar pedidos no PDV, eles aparecerão aqui em tempo real.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navegação Inferior Mobile -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0A0A0A] border-t border-zinc-800 grid grid-cols-4 text-[10px] font-semibold">
+      <button data-tab="dashboard" class="nav-btn-mobile py-3 flex flex-col items-center gap-1 text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        Dashboard
+      </button>
+      <button data-tab="pdv" class="nav-btn-mobile relative py-3 flex flex-col items-center gap-1 text-zinc-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        Vender
+        <span id="cart-badge-mobile" class="hidden absolute top-1.5 right-5 w-4 h-4 rounded-full bg-emerald-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="estoque" class="nav-btn-mobile relative py-3 flex flex-col items-center gap-1 text-zinc-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        Estoque
+        <span id="low-stock-badge-mobile" class="hidden absolute top-1.5 right-5 w-4 h-4 rounded-full bg-amber-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="historico" class="nav-btn-mobile py-3 flex flex-col items-center gap-1 text-zinc-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Histórico
+      </button>
+    </nav>
+  </div>
+
+  <!-- ============================ SCRIPT PRINCIPAL (FIREBASE + LÓGICA) ============================ -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DO FIREBASE & ESTADO GLOBAL
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'wendi-modas-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+
+    const AUTH_SESSION_KEY = 'wendi_modas_auth_ok_v1';
+    const LOGIN_USER = 'lojow&d';
+    const LOGIN_PASS = '7140';
+
+    let products = [];
+    let sales = [];
+    let cart = [];
+    let currentTab = 'dashboard';
+    let currentPeriod = 'mensal';
+    let salesChartInstance = null;
+    let unsubProducts = null;
+    let unsubSales = null;
+
+    // Utilitários
+    const formatBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const generateId = (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const getTodayISO = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const formatDateBR = (iso) => {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    };
+
+    function setSyncStatus(state, text) {
+      const colors = {
+        online: 'bg-emerald-400',
+        loading: 'bg-amber-400 animate-pulse',
+        error: 'bg-red-500'
+      };
+      const dotClass = colors[state] || colors.loading;
+      const dDot = document.getElementById('sync-dot-desktop');
+      const mDot = document.getElementById('sync-dot-mobile');
+      const dLbl = document.getElementById('sync-label-desktop');
+      const mLbl = document.getElementById('sync-label-mobile');
+      if (dDot) dDot.className = `w-2 h-2 rounded-full ${dotClass}`;
+      if (mDot) mDot.className = `w-1.5 h-1.5 rounded-full ${dotClass}`;
+      if (dLbl) dLbl.textContent = text;
+      if (mLbl) mLbl.textContent = text;
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-zinc-900 text-white border-emerald-500/60',
+        warning: 'bg-amber-50 text-amber-900 border-amber-300',
+        error: 'bg-red-50 text-red-900 border-red-300'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-semibold shadow-lg animate-fade ${colors[type] || colors.success}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3400);
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const okBtn = document.getElementById('confirm-ok-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        cancelBtn.onclick = null;
+        okBtn.onclick = null;
+      };
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => { cleanup(); onConfirm(); };
+    }
+
+    // =========================================================================
+    // 2. LOGIN SIMPLES (SEM RECARREGAR A PÁGINA)
+    // =========================================================================
+    function showApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      initFirebaseAndListeners();
+    }
+
+    function showLoginScreen() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    window.handleLogin = function () {
+      const userVal = (document.getElementById('login-user').value || '').trim().toLowerCase();
+      const passVal = (document.getElementById('login-pass').value || '').trim();
+      const errEl = document.getElementById('login-error');
+
+      if (userVal === LOGIN_USER && passVal === LOGIN_PASS) {
+        errEl.classList.add('hidden');
+        try { localStorage.setItem(AUTH_SESSION_KEY, 'true'); } catch (_) {}
+        showApp();
+        showToast('Bem-vindo à Wendi Modas!', 'success');
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    };
+
+    window.handleLogout = function () {
+      showConfirm('Sair do sistema', 'Deseja encerrar sua sessão neste aparelho?', () => {
+        try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (_) {}
+        document.getElementById('login-user').value = '';
+        document.getElementById('login-pass').value = '';
+        showLoginScreen();
+      });
+    };
+
+    // =========================================================================
+    // 3. CONEXÃO E SINCRONIZAÇÃO EM TEMPO REAL COM FIRESTORE
+    // =========================================================================
+    function getProductsCol() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'produtos');
+    }
+    function getSalesCol() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'vendas');
+    }
+
+    async function initFirebaseAndListeners() {
+      if (firebaseReady) {
+        refreshAllViews();
+        return;
+      }
+      if (!firebaseConfig) {
+        setSyncStatus('error', 'Configuração ausente');
+        showToast('Firebase não configurado neste ambiente.', 'error');
+        return;
+      }
+      try {
+        setSyncStatus('loading', 'Conectando...');
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          setSyncStatus('error', 'Falha na autenticação');
+          return;
+        }
+        firebaseReady = true;
+
+        // Escuta produtos em tempo real
+        if (unsubProducts) unsubProducts();
+        unsubProducts = onSnapshot(
+          getProductsCol(),
+          (snapshot) => {
+            products = snapshot.docs
+              .map(d => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            setSyncStatus('online', 'Sincronizado');
+            updateLowStockBadges();
+            if (currentTab === 'estoque') renderStockTable();
+            if (currentTab === 'pdv') populatePDVSelect();
+          },
+          (err) => {
+            console.error('Erro ao ouvir produtos:', err);
+            setSyncStatus('error', 'Erro de sync');
+          }
+        );
+
+        // Escuta vendas em tempo real
+        if (unsubSales) unsubSales();
+        unsubSales = onSnapshot(
+          getSalesCol(),
+          (snapshot) => {
+            sales = snapshot.docs
+              .map(d => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+            setSyncStatus('online', 'Sincronizado');
+            if (currentTab === 'dashboard') renderDashboard();
+            if (currentTab === 'historico') renderHistoryTable();
+          },
+          (err) => {
+            console.error('Erro ao ouvir vendas:', err);
+            setSyncStatus('error', 'Erro de sync');
+          }
+        );
+      } catch (err) {
+        console.error('Erro ao inicializar Firebase:', err);
+        setSyncStatus('error', 'Offline');
+        showToast('Erro ao conectar com o banco na nuvem.', 'error');
+      }
+    }
+
+    function refreshAllViews() {
+      updateLowStockBadges();
+      updateCartBadges();
+      if (currentTab === 'dashboard') renderDashboard();
+      if (currentTab === 'pdv') populatePDVSelect();
+      if (currentTab === 'estoque') renderStockTable();
+      if (currentTab === 'historico') renderHistoryTable();
+    }
+
+    // =========================================================================
+    // 4. NAVEGAÇÃO ENTRE ABAS & BADGES
+    // =========================================================================
+    window.switchTab = function (tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-white text-[#0A0A0A]'
+          : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-zinc-400 hover:text-white hover:bg-zinc-900';
+      });
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-btn-mobile relative py-3 flex flex-col items-center gap-1 ${active ? 'text-white' : 'text-zinc-400'}`;
+      });
+
+      refreshAllViews();
+    };
+
+    function updateLowStockBadges() {
+      const count = products.filter(p => Number(p.stock) <= Number(p.minStock)).length;
+      const bd = document.getElementById('low-stock-badge-desktop');
+      const bm = document.getElementById('low-stock-badge-mobile');
+      if (count > 0) {
+        bd.textContent = count; bm.textContent = count;
+        bd.classList.remove('hidden'); bm.classList.remove('hidden');
+      } else {
+        bd.classList.add('hidden'); bm.classList.add('hidden');
+      }
+    }
+
+    function updateCartBadges() {
+      const count = cart.reduce((acc, i) => acc + i.qty, 0);
+      const bd = document.getElementById('cart-badge-desktop');
+      const bm = document.getElementById('cart-badge-mobile');
+      if (count > 0) {
+        bd.textContent = count; bm.textContent = count;
+        bd.classList.remove('hidden'); bm.classList.remove('hidden');
+      } else {
+        bd.classList.add('hidden'); bm.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. FILTROS DE PERÍODO & DASHBOARD
+    // =========================================================================
+    function filterSalesByPeriod(allSales, period) {
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      const start = new Date(today);
+
+      if (period === 'diario') start.setHours(0, 0, 0, 0);
+      else if (period === 'semanal') start.setDate(today.getDate() - 6);
+      else if (period === 'mensal') start.setDate(today.getDate() - 29);
+      else if (period === 'trimestral') start.setDate(today.getDate() - 89);
+      else if (period === 'semestral') start.setDate(today.getDate() - 179);
+      else if (period === 'anual') start.setDate(today.getDate() - 364);
+
+      start.setHours(0, 0, 0, 0);
+      return allSales.filter(s => {
+        if (!s.date) return false;
+        const d = new Date(s.date + 'T12:00:00');
+        return d >= start && d <= today;
+      });
+    }
+
+    function renderDashboard() {
+      const banner = document.getElementById('dashboard-empty-banner');
+      if (products.length === 0 && sales.length === 0) banner.classList.remove('hidden');
+      else banner.classList.add('hidden');
+
+      const filtered = filterSalesByPeriod(sales, currentPeriod);
+
+      const totalRevenue = filtered.reduce((acc, s) => acc + Number(s.total || 0), 0);
+      const totalProfit = filtered.reduce((acc, s) => acc + Number(s.profit || 0), 0);
+      const totalQty = filtered.reduce((acc, s) => acc + (s.items || []).reduce((q, it) => q + Number(it.qty || 0), 0), 0);
+      const ticketMedio = filtered.length > 0 ? totalRevenue / filtered.length : 0;
+      const margem = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+      document.getElementById('kpi-faturamento').textContent = formatBRL(totalRevenue);
+      document.getElementById('kpi-vendas-count').textContent = `${filtered.length} venda${filtered.length === 1 ? '' : 's'} registrada${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('kpi-lucro').textContent = formatBRL(totalProfit);
+      document.getElementById('kpi-margem').textContent = `Margem média: ${margem.toFixed(1)}%`;
+      document.getElementById('kpi-pecas').textContent = totalQty;
+      document.getElementById('kpi-ticket').textContent = formatBRL(ticketMedio);
+
+      const sellerMap = {};
+      filtered.forEach(s => { sellerMap[s.seller] = (sellerMap[s.seller] || 0) + Number(s.total || 0); });
+      const topSeller = Object.entries(sellerMap).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById('kpi-top-seller').textContent = topSeller ? `Destaque: ${topSeller[0]}` : 'Destaque: —';
+
+      // Ranking de Produtos
+      const prodMap = {};
+      filtered.forEach(s => {
+        (s.items || []).forEach(item => {
+          if (!prodMap[item.productName]) prodMap[item.productName] = { name: item.productName, qty: 0 };
+          prodMap[item.productName].qty += Number(item.qty || 0);
+        });
+      });
+      const topProds = Object.values(prodMap).sort((a, b) => b.qty - a.qty).slice(0, 5);
+      const topProdsEl = document.getElementById('top-products-list');
+      if (topProds.length === 0) {
+        topProdsEl.innerHTML = `<p class="text-xs text-zinc-400 py-4 text-center">Nenhuma venda neste período.</p>`;
+      } else {
+        const maxQty = topProds[0].qty;
+        topProdsEl.innerHTML = topProds.map((p, idx) => `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs gap-2">
+              <span class="font-semibold text-zinc-800 truncate">${idx + 1}. ${p.name}</span>
+              <span class="font-bold text-zinc-900 shrink-0">${p.qty} pçs</span>
+            </div>
+            <div class="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+              <div class="h-full bg-[#0A0A0A] rounded-full" style="width: ${(p.qty / maxQty) * 100}%"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Ranking de Tamanhos
+      const sizeOrder = ['P', 'M', 'G', 'GG', 'Único'];
+      const sizeMap = { P: 0, M: 0, G: 0, GG: 0, 'Único': 0 };
+      filtered.forEach(s => (s.items || []).forEach(i => { if (sizeMap[i.size] !== undefined) sizeMap[i.size] += Number(i.qty || 0); }));
+      const maxSizeVal = Math.max(...Object.values(sizeMap), 0);
+      document.getElementById('top-sizes-list').innerHTML = sizeOrder.map(sz => {
+        const val = sizeMap[sz];
+        const isTop = maxSizeVal > 0 && val === maxSizeVal;
+        return `
+          <div class="p-2 rounded-xl border ${isTop ? 'bg-emerald-50 border-emerald-300' : 'bg-zinc-50 border-zinc-200/80'}">
+            <p class="text-[11px] font-bold ${isTop ? 'text-emerald-700' : 'text-zinc-500'}">${sz}</p>
+            <p class="text-sm font-extrabold ${isTop ? 'text-emerald-900' : 'text-zinc-900'} mt-0.5">${val}</p>
+          </div>
+        `;
+      }).join('');
+
+      // Agrupamento do Gráfico
+      const buckets = {};
+      if (currentPeriod === 'diario') {
+        filtered.forEach(s => { buckets[s.payment] = (buckets[s.payment] || 0) + Number(s.total || 0); });
+      } else if (currentPeriod === 'semanal') {
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const lbl = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+          buckets[lbl] = 0;
+        }
+        filtered.forEach(s => {
+          const [, m, d] = s.date.split('-');
+          const lbl = `${d}/${m}`;
+          if (buckets[lbl] !== undefined) buckets[lbl] += Number(s.total || 0);
+        });
+      } else if (currentPeriod === 'mensal') {
+        filtered.forEach(s => {
+          const [, m, d] = s.date.split('-');
+          const lbl = `${d}/${m}`;
+          buckets[lbl] = (buckets[lbl] || 0) + Number(s.total || 0);
+        });
+      } else {
+        const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+        const monthsCount = currentPeriod === 'trimestral' ? 3 : currentPeriod === 'semestral' ? 6 : 12;
+        for (let i = monthsCount - 1; i >= 0; i--) {
+          const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+          buckets[`${monthNames[d.getMonth()]}/${String(d.getFullYear()).slice(-2)}`] = 0;
+        }
+        filtered.forEach(s => {
+          const [y, m] = s.date.split('-');
+          const lbl = `${monthNames[parseInt(m, 10) - 1]}/${y.slice(-2)}`;
+          if (buckets[lbl] !== undefined) buckets[lbl] += Number(s.total || 0);
+        });
+      }
+
+      const labels = Object.keys(buckets);
+      const values = Object.values(buckets).map(v => Number(v.toFixed(2)));
+      const maxVal = Math.max(...values, 0);
+      const peakIdx = maxVal > 0 ? values.indexOf(maxVal) : -1;
+      document.getElementById('chart-peak-badge').textContent = peakIdx >= 0 ? `Pico: ${labels[peakIdx]} (${formatBRL(maxVal)})` : 'Pico: —';
+
+      const ctx = document.getElementById('salesChart').getContext('2d');
+      if (salesChartInstance) salesChartInstance.destroy();
+      salesChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['Sem vendas'],
+          datasets: [{
+            label: 'Faturamento (R$)',
+            data: values.length ? values : [0],
+            backgroundColor: values.map((v, i) => i === peakIdx ? '#10B981' : '#18181B'),
+            borderRadius: 8,
+            maxBarThickness: 42
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (c) => ` ${formatBRL(c.raw)}` } }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f4f4f5' }, ticks: { callback: (v) => `R$ ${v}` } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. PDV / CARRINHO COM MÚLTIPLAS PEÇAS
+    // =========================================================================
+    function getQtyInCart(productId) {
+      const found = cart.find(c => c.productId === productId);
+      return found ? found.qty : 0;
+    }
+
+    function populatePDVSelect() {
+      const select = document.getElementById('pdv-product');
+      const currentVal = select.value;
+      if (products.length === 0) {
+        select.innerHTML = `<option value="">Nenhum produto cadastrado no estoque ainda...</option>`;
+      } else {
+        select.innerHTML = `<option value="">Selecione uma peça do estoque...</option>` +
+          products.map(p => {
+            const available = Number(p.stock) - getQtyInCart(p.id);
+            const disabled = available <= 0 ? 'disabled' : '';
+            const statusTxt = available <= 0 ? (Number(p.stock) <= 0 ? 'ESGOTADO' : 'NO CARRINHO') : `${available} disp.`;
+            return `<option value="${p.id}" ${disabled}>${p.name} — ${p.color} | ${p.size} | ${formatBRL(p.price)} (${statusTxt})</option>`;
+          }).join('');
+      }
+      if (currentVal && products.some(p => p.id === currentVal && (Number(p.stock) - getQtyInCart(p.id)) > 0)) {
+        select.value = currentVal;
+      }
+      updatePDVStockHint();
+      renderCart();
+      updateCartBadges();
+    }
+
+    function updatePDVStockHint() {
+      const prodId = document.getElementById('pdv-product').value;
+      const qty = Math.max(1, parseInt(document.getElementById('pdv-qty').value || '1', 10));
+      const hint = document.getElementById('pdv-stock-hint');
+      const prod = products.find(p => p.id === prodId);
+      if (!prod) { hint.classList.add('hidden'); return; }
+      const inCart = getQtyInCart(prod.id);
+      const available = Number(prod.stock) - inCart;
+      hint.textContent = `Disponível para adicionar: ${available} un.${inCart > 0 ? ` (${inCart} já no carrinho)` : ''}`;
+      hint.className = qty > available ? 'text-xs text-red-600 font-semibold mt-1.5' : 'text-xs text-zinc-500 mt-1.5';
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items-list');
+      const clearBtn = document.getElementById('clear-cart-btn');
+      if (cart.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-zinc-400 text-sm bg-zinc-50 rounded-xl border border-dashed border-zinc-200">Seu carrinho está vazio. ${products.length === 0 ? 'Cadastre peças na aba <strong>Estoque</strong> primeiro.' : 'Selecione uma peça acima e clique em <strong>Adicionar ao Carrinho</strong>.'}</div>`;
+        clearBtn.classList.add('hidden');
+      } else {
+        clearBtn.classList.remove('hidden');
+        container.innerHTML = cart.map((item, idx) => `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-zinc-900 truncate">${item.productName}</p>
+              <p class="text-xs text-zinc-500">${item.color} • Tam. <strong>${item.size}</strong> • ${formatBRL(item.unitPrice)}/un.</p>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="window.updateCartItemQty(${idx}, -1)" class="w-8 h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-200 font-bold text-sm flex items-center justify-center transition">−</button>
+                <span class="w-8 text-center text-sm font-bold text-zinc-900">${item.qty}</span>
+                <button type="button" onclick="window.updateCartItemQty(${idx}, 1)" class="w-8 h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-200 font-bold text-sm flex items-center justify-center transition">+</button>
+              </div>
+              <span class="w-24 text-right text-sm font-extrabold text-zinc-900">${formatBRL(item.unitPrice * item.qty)}</span>
+              <button type="button" onclick="window.removeCartItem(${idx})" class="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+      const totalQty = cart.reduce((acc, i) => acc + i.qty, 0);
+      const totalVal = cart.reduce((acc, i) => acc + (i.unitPrice * i.qty), 0);
+      const totalProfit = cart.reduce((acc, i) => acc + ((i.unitPrice - i.unitCost) * i.qty), 0);
+      document.getElementById('summary-items-count').textContent = cart.length;
+      document.getElementById('summary-qty').textContent = `${totalQty}x`;
+      document.getElementById('summary-total').textContent = formatBRL(totalVal);
+      document.getElementById('summary-profit').textContent = `+ ${formatBRL(totalProfit)}`;
+    }
+
+    window.updateCartItemQty = function (index, delta) {
+      const item = cart[index];
+      if (!item) return;
+      const prod = products.find(p => p.id === item.productId);
+      const newQty = item.qty + delta;
+      if (newQty <= 0) cart.splice(index, 1);
+      else if (prod && newQty > Number(prod.stock)) {
+        showToast(`Estoque máximo atingido (${prod.stock} un.).`, 'warning');
+        return;
+      } else item.qty = newQty;
+      populatePDVSelect();
+    };
+
+    window.removeCartItem = function (index) {
+      cart.splice(index, 1);
+      populatePDVSelect();
+    };
+
+    // =========================================================================
+    // 7. ESTOQUE & PRODUTOS (CRUD FIRESTORE + REPOSIÇÃO)
+    // =========================================================================
+    function renderStockTable() {
+      const q = document.getElementById('stock-search').value.trim().toLowerCase();
+      const cat = document.getElementById('stock-filter-category').value;
+      const onlyLow = document.getElementById('stock-filter-low').checked;
+
+      const filtered = products.filter(p => {
+        const matchText = !q || (p.name || '').toLowerCase().includes(q) || (p.color || '').toLowerCase().includes(q) || (p.size || '').toLowerCase().includes(q);
+        const matchCat = !cat || p.category === cat;
+        const matchLow = !onlyLow || Number(p.stock) <= Number(p.minStock);
+        return matchText && matchCat && matchLow;
+      });
+
+      const tbody = document.getElementById('stock-table-body');
+      const empty = document.getElementById('stock-empty-state');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        document.getElementById('stock-empty-title').textContent = products.length === 0 ? 'Nenhum produto cadastrado ainda' : 'Nenhum produto encontrado neste filtro';
+        document.getElementById('stock-empty-subtitle').innerHTML = products.length === 0
+          ? 'Clique em <strong>+ Novo Produto</strong> para adicionar a primeira peça real da Wendi Modas.'
+          : 'Tente limpar a busca ou desmarcar os filtros acima.';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(p => {
+        const isZero = Number(p.stock) === 0;
+        const isLow = Number(p.stock) <= Number(p.minStock);
+        const badgeCls = isZero
+          ? 'bg-red-100 text-red-700'
+          : isLow
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-emerald-50 text-emerald-700';
+        return `
+          <tr class="hover:bg-zinc-50/80 transition">
+            <td class="py-3.5 px-4">
+              <p class="font-bold text-zinc-900">${p.name}</p>
+              <p class="text-[11px] text-zinc-500">${p.category}</p>
+            </td>
+            <td class="py-3.5 px-3 text-xs text-zinc-700">${p.color} • <span class="px-1.5 py-0.5 rounded bg-zinc-100 font-bold">${p.size}</span></td>
+            <td class="py-3.5 px-3 text-right text-xs text-zinc-500">${formatBRL(p.cost)}</td>
+            <td class="py-3.5 px-3 text-right font-bold text-zinc-900">${formatBRL(p.price)}</td>
+            <td class="py-3.5 px-3 text-center">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeCls}">
+                ${p.stock} un.${isZero ? ' (Zerado)' : isLow ? ' ⚠' : ''}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="window.openRestockModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition">+ Repor</button>
+              <button type="button" onclick="window.openProductModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-semibold transition">Editar</button>
+              <button type="button" onclick="window.deleteProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-xs font-semibold transition">Excluir</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.openProductModal = function (id = null) {
+      const modal = document.getElementById('product-modal');
+      const title = document.getElementById('product-modal-title');
+      document.getElementById('product-form').reset();
+      if (id) {
+        const p = products.find(x => x.id === id);
+        if (!p) return;
+        title.textContent = 'Editar Produto';
+        document.getElementById('prod-id').value = p.id;
+        document.getElementById('prod-name').value = p.name;
+        document.getElementById('prod-category').value = p.category;
+        document.getElementById('prod-color').value = p.color;
+        document.getElementById('prod-size').value = p.size;
+        document.getElementById('prod-cost').value = p.cost;
+        document.getElementById('prod-price').value = p.price;
+        document.getElementById('prod-stock').value = p.stock;
+        document.getElementById('prod-min-stock').value = p.minStock;
+      } else {
+        title.textContent = 'Novo Produto';
+        document.getElementById('prod-id').value = '';
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeProductModal = function () {
+      const modal = document.getElementById('product-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.openRestockModal = function (id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('restock-prod-id').value = p.id;
+      document.getElementById('restock-product-label').textContent = `${p.name} — ${p.color} (${p.size}) • Atual: ${p.stock} un.`;
+      document.getElementById('restock-qty').value = 5;
+      const modal = document.getElementById('restock-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeRestockModal = function () {
+      const modal = document.getElementById('restock-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.deleteProduct = function (id) {
+      if (!currentUser) return;
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      showConfirm('Excluir produto', `Tem certeza que deseja excluir "${p.name} (${p.color}/${p.size})" do estoque na nuvem?`, async () => {
+        try {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', id));
+          showToast('Produto excluído com sucesso.', 'warning');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao excluir produto.', 'error');
+        }
+      });
+    };
+
+    // =========================================================================
+    // 8. HISTÓRICO DE VENDAS & ESTORNO NO FIRESTORE
+    // =========================================================================
+    function renderHistoryTable() {
+      const period = document.getElementById('history-filter-period').value;
+      const seller = document.getElementById('history-filter-seller').value;
+      const payment = document.getElementById('history-filter-payment').value;
+
+      let filtered = filterSalesByPeriod(sales, period);
+      if (seller) filtered = filtered.filter(s => s.seller === seller);
+      if (payment) filtered = filtered.filter(s => s.payment === payment);
+
+      const sumTotal = filtered.reduce((acc, s) => acc + Number(s.total || 0), 0);
+      document.getElementById('history-summary-count').textContent = `${filtered.length} venda${filtered.length === 1 ? '' : 's'} • ${formatBRL(sumTotal)}`;
+
+      const tbody = document.getElementById('history-table-body');
+      const empty = document.getElementById('history-empty-state');
+      if (filtered.length === 0) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(s => {
+        const items = s.items || [];
+        const totalQty = items.reduce((acc, i) => acc + Number(i.qty || 0), 0);
+        const isMulti = items.length > 1;
+        const title = isMulti ? `Pedido com ${items.length} peças (${totalQty} un.)` : (items[0]?.productName || 'Pedido');
+        const sub = isMulti
+          ? items.map(i => `${i.qty}x ${i.productName} (${i.color}/${i.size})`).join(' • ')
+          : `${items[0]?.color || '—'} • Tam. ${items[0]?.size || '—'}`;
+        return `
+          <tr class="hover:bg-zinc-50/80 transition">
+            <td class="py-3.5 px-4 text-xs font-medium text-zinc-600 whitespace-nowrap">${formatDateBR(s.date)}</td>
+            <td class="py-3.5 px-4 max-w-xs">
+              <p class="font-semibold text-zinc-900 flex items-center gap-1.5">
+                ${isMulti ? `<span class="px-1.5 py-0.5 rounded bg-zinc-900 text-white text-[10px] font-bold">PEDIDO</span>` : ''}
+                <span class="truncate">${title}</span>
+              </p>
+              <p class="text-[11px] text-zinc-500 mt-0.5">${sub}</p>
+            </td>
+            <td class="py-3.5 px-3 text-center font-bold text-zinc-800">${totalQty}x</td>
+            <td class="py-3.5 px-3 text-xs text-zinc-600 whitespace-nowrap">${s.payment}</td>
+            <td class="py-3.5 px-3 text-xs font-medium text-zinc-700">${s.seller}</td>
+            <td class="py-3.5 px-3 text-right font-bold text-zinc-900 whitespace-nowrap">${formatBRL(s.total)}</td>
+            <td class="py-3.5 px-3 text-right text-xs font-semibold text-emerald-600 whitespace-nowrap">+${formatBRL(s.profit)}</td>
+            <td class="py-3.5 px-4 text-right">
+              <button type="button" onclick="window.refundSale('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition">Estornar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.refundSale = function (saleId) {
+      if (!currentUser) return;
+      const s = sales.find(x => x.id === saleId);
+      if (!s) return;
+      const items = s.items || [];
+      const totalQty = items.reduce((acc, i) => acc + Number(i.qty || 0), 0);
+      showConfirm('Estornar pedido', `Deseja estornar este pedido (${totalQty} peça${totalQty === 1 ? '' : 's'})? Todas as peças voltarão automaticamente ao estoque.`, async () => {
+        try {
+          for (const item of items) {
+            const prod = products.find(p => p.id === item.productId);
+            if (prod) {
+              await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', prod.id), {
+                stock: Number(prod.stock) + Number(item.qty)
+              });
+            }
+          }
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'vendas', saleId));
+          showToast('Pedido estornado e peças devolvidas ao estoque.', 'warning');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao estornar pedido.', 'error');
+        }
+      });
+    };
+
+    // =========================================================================
+    // 9. EXPORTAÇÃO DE BACKUP (JSON) E RELATÓRIO DE VENDAS (CSV)
+    // =========================================================================
+    window.exportBackupJSON = function () {
+      const payload = {
+        app: 'Wendi Modas — Gestão & PDV',
+        exportedAt: new Date().toISOString(),
+        produtos: products,
+        vendas: sales
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wendi-modas-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON baixado com sucesso!', 'success');
+    };
+
+    window.exportSalesCSV = function () {
+      if (sales.length === 0) {
+        showToast('Nenhuma venda para exportar ainda.', 'warning');
+        return;
+      }
+      const header = ['Data', 'Pedido_ID', 'Vendedor', 'Pagamento', 'Pecas_Detalhadas', 'Qtd_Total', 'Total_R$', 'Lucro_R$'];
+      const rows = sales.map(s => {
+        const itemsStr = (s.items || []).map(i => `${i.qty}x ${i.productName} (${i.color}/${i.size})`).join(' | ');
+        const totalQty = (s.items || []).reduce((acc, i) => acc + Number(i.qty || 0), 0);
+        return [
+          formatDateBR(s.date),
+          s.id,
+          s.seller,
+          s.payment,
+          `"${itemsStr.replace(/"/g, '""')}"`,
+          totalQty,
+          Number(s.total || 0).toFixed(2).replace('.', ','),
+          Number(s.profit || 0).toFixed(2).replace('.', ',')
+        ].join(';');
+      });
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wendi-modas-vendas-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Relatório CSV de vendas exportado!', 'success');
+    };
+
+    // =========================================================================
+    // 10. EVENTOS INICIAIS
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('pdv-date').value = getTodayISO();
+
+      // Captura Enter no login sem recarregar página
+      ['login-user', 'login-pass'].forEach(id => {
+        document.getElementById(id).addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            window.handleLogin();
+          }
+        });
+      });
+
+      // Abas
+      document.querySelectorAll('.nav-btn, .nav-btn-mobile').forEach(btn => {
+        btn.addEventListener('click', () => window.switchTab(btn.dataset.tab));
+      });
+
+      // Botões de Período do Dashboard
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentPeriod = btn.dataset.period;
+          document.querySelectorAll('.period-btn').forEach(b => {
+            b.className = b.dataset.period === currentPeriod
+              ? 'period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-[#0A0A0A] text-white'
+              : 'period-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition text-zinc-600 hover:bg-zinc-100';
+          });
+          renderDashboard();
+        });
+      });
+
+      // PDV
+      document.getElementById('pdv-product').addEventListener('change', updatePDVStockHint);
+      document.getElementById('pdv-qty').addEventListener('input', updatePDVStockHint);
+      document.getElementById('pdv-qty-minus').addEventListener('click', () => {
+        const input = document.getElementById('pdv-qty');
+        if (parseInt(input.value, 10) > 1) { input.value = parseInt(input.value, 10) - 1; updatePDVStockHint(); }
+      });
+      document.getElementById('pdv-qty-plus').addEventListener('click', () => {
+        const input = document.getElementById('pdv-qty');
+        input.value = parseInt(input.value || '1', 10) + 1; updatePDVStockHint();
+      });
+
+      document.getElementById('pdv-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const prodId = document.getElementById('pdv-product').value;
+        const qty = parseInt(document.getElementById('pdv-qty').value, 10);
+        const prod = products.find(p => p.id === prodId);
+        if (!prod) return showToast('Selecione um produto válido.', 'error');
+        const available = Number(prod.stock) - getQtyInCart(prod.id);
+        if (qty <= 0 || qty > available) return showToast(`Estoque insuficiente! Apenas ${available} un. disponíveis.`, 'error');
+
+        const existing = cart.find(c => c.productId === prod.id);
+        if (existing) existing.qty += qty;
+        else cart.push({
+          productId: prod.id,
+          productName: prod.name,
+          category: prod.category,
+          color: prod.color,
+          size: prod.size,
+          unitPrice: Number(prod.price),
+          unitCost: Number(prod.cost),
+          qty
+        });
+
+        document.getElementById('pdv-qty').value = 1;
+        document.getElementById('pdv-product').value = '';
+        populatePDVSelect();
+        showToast(`${qty}x "${prod.name}" adicionado ao carrinho.`, 'success');
+      });
+
+      document.getElementById('clear-cart-btn').addEventListener('click', () => {
+        cart = [];
+        populatePDVSelect();
+        showToast('Carrinho esvaziado.', 'warning');
+      });
+
+      document.getElementById('pdv-checkout-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return showToast('Aguardando conexão com o banco...', 'warning');
+        if (cart.length === 0) return showToast('Adicione pelo menos uma peça ao carrinho.', 'warning');
+
+        for (const item of cart) {
+          const prod = products.find(p => p.id === item.productId);
+          if (!prod || item.qty > Number(prod.stock)) {
+            return showToast(`Estoque insuficiente para "${item.productName}".`, 'error');
+          }
+        }
+
+        const btn = document.getElementById('pdv-finalize-btn');
+        btn.disabled = true;
+        try {
+          let total = 0, profit = 0, totalQty = 0;
+          const items = cart.map(item => {
+            const subtotal = Number((item.unitPrice * item.qty).toFixed(2));
+            const itemProfit = Number(((item.unitPrice - item.unitCost) * item.qty).toFixed(2));
+            total += subtotal; profit += itemProfit; totalQty += item.qty;
+            return { ...item, subtotal, profit: itemProfit };
+          });
+
+          // Baixa automática no estoque de cada peça no Firestore
+          for (const item of cart) {
+            const prod = products.find(p => p.id === item.productId);
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', prod.id), {
+              stock: Number(prod.stock) - Number(item.qty)
+            });
+          }
+
+          // Salva o pedido completo
+          const saleId = generateId('v');
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'vendas', saleId), {
+            date: document.getElementById('pdv-date').value,
+            items,
+            qty: totalQty,
+            total: Number(total.toFixed(2)),
+            profit: Number(profit.toFixed(2)),
+            payment: document.getElementById('pdv-payment').value,
+            seller: document.getElementById('pdv-seller').value,
+            createdAt: Date.now()
+          });
+
+          cart = [];
+          populatePDVSelect();
+          showToast(`Venda de ${formatBRL(total)} (${totalQty} pçs) sincronizada!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao registrar venda na nuvem.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Estoque
+      document.getElementById('stock-search').addEventListener('input', renderStockTable);
+      document.getElementById('stock-filter-category').addEventListener('change', renderStockTable);
+      document.getElementById('stock-filter-low').addEventListener('change', renderStockTable);
+
+      document.getElementById('product-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return showToast('Aguardando conexão com o banco...', 'warning');
+        const id = document.getElementById('prod-id').value;
+        const payload = {
+          name: document.getElementById('prod-name').value.trim(),
+          category: document.getElementById('prod-category').value,
+          color: document.getElementById('prod-color').value.trim(),
+          size: document.getElementById('prod-size').value,
+          cost: parseFloat(document.getElementById('prod-cost').value),
+          price: parseFloat(document.getElementById('prod-price').value),
+          stock: parseInt(document.getElementById('prod-stock').value, 10),
+          minStock: parseInt(document.getElementById('prod-min-stock').value, 10)
+        };
+        try {
+          if (id) {
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', id), payload, { merge: true });
+            showToast('Produto atualizado na nuvem!', 'success');
+          } else {
+            const newId = generateId('p');
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', newId), { ...payload, createdAt: Date.now() });
+            showToast('Novo produto cadastrado na nuvem!', 'success');
+          }
+          window.closeProductModal();
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao salvar produto.', 'error');
+        }
+      });
+
+      document.getElementById('restock-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const id = document.getElementById('restock-prod-id').value;
+        const qty = parseInt(document.getElementById('restock-qty').value, 10);
+        const p = products.find(x => x.id === id);
+        if (p && qty > 0) {
+          try {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'produtos', id), {
+              stock: Number(p.stock) + qty
+            });
+            window.closeRestockModal();
+            showToast(`+${qty} un. adicionadas em "${p.name}".`, 'success');
+          } catch (err) {
+            console.error(err);
+            showToast('Erro ao repor estoque.', 'error');
+          }
+        }
+      });
+
+      // Histórico
+      document.getElementById('history-filter-period').addEventListener('change', renderHistoryTable);
+      document.getElementById('history-filter-seller').addEventListener('change', renderHistoryTable);
+      document.getElementById('history-filter-payment').addEventListener('change', renderHistoryTable);
+
+      // Verifica sessão salva
+      let isLogged = false;
+      try { isLogged = localStorage.getItem(AUTH_SESSION_KEY) === 'true'; } catch (_) {}
+      if (isLogged) showApp();
+      else showLoginScreen();
+    });
+  </script>
+</body>
+</html>
